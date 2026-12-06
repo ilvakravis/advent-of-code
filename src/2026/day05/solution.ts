@@ -34,20 +34,9 @@ for (const line of input.trim().split(/\r?\n/)) {
 }
 // Read input: end
 
-// solution: start
-// Find the light in the middle of a tangled square grid of lights.
-// From given example:
-// 4--9--2      4, 2, 3, 7  = corners   (2 wires each)
-// |  |  |      9, 1, 5, 8  = edges     (3 wires each)
-// 1--6--5      6           = inner     (4 wires)
-// |  |  | 
-// 3--8--7
-// 
-// Solution:
-// for each iteration, remove the outer layer, and remove it's references
-// From above, every light with 2 or 3 wires is on the outer layer.
-// Remaining last layer will contain the middle light only.
 
+// remove the outer layer, and remove it's references.
+// every light with 2 or 3 wires is on the outer layer.
 function removeOuterLayer(): void {
   const outerLayer = [...connections].filter(
     ([, neighbors]) => neighbors.size === 2 || neighbors.size === 3,
@@ -68,17 +57,15 @@ function removeOuterLayer(): void {
 }
 
 removeOuterLayer();
-// solution: end
 
-// write to output.txt for review
+const [middleLight] = connections.keys();
+if (connections.size !== 1 || middleLight === undefined) {
+  throw new Error("Expected exactly one middle light after removing the outer layers.");
+}
+
+// write results to output.json
 writeFileSync(
-  new URL("./output.txt", import.meta.url),
-  [...connections]
-    .map(([light, neighbors]) =>
-      neighbors.size === 0
-        ? `${light}\n`
-        : `${light}-${[...neighbors].join(",")}\n`,
-    )
-    .join(""),
+  new URL("./output.json", import.meta.url),
+  JSON.stringify({ middleLight }, null, 2) + "\n",
   "utf8",
 );
