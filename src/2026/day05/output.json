@@ -1,3 +1,7 @@
 {
-  "middleLight": 827
+  "middleLight": 827,
+  "lookupCoordinates": {
+    "x": 43,
+    "y": 36
+  }
 }
