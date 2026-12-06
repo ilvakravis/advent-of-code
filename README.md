@@ -14,5 +14,5 @@ npm start
 Run a solution directly:
 
 ```sh
-node src/2026/day05/solution.ts
+node src/2026/day06/solution.ts
 ```
