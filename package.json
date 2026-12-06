@@ -1,0 +1,14 @@
+{
+  "name": "advent-of-code",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/2026/day05/solution.ts",
+    "build": "tsc",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
