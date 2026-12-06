@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 const input = readFileSync(new URL("./input.txt", import.meta.url), "utf8");
 
@@ -12,5 +12,65 @@ const input = readFileSync(new URL("./input.txt", import.meta.url), "utf8");
 // 
 // Solution:
 // for each iteration, remove the outer layer, and remove it's references
-// From above, every light with fewer than 4 wires is on the outer layer.
+// From above, every light with 2 or 3 wires is on the outer layer.
 // Remaining last layer will contain the middle light only.
+
+// Read input: start
+const connections = new Map<number, Set<number>>();
+
+for (const line of input.trim().split(/\r?\n/)) {
+  const [lightText, wiresText] = line.split("-");
+  if (!lightText || wiresText === undefined) {
+    throw new Error(`Invalid input line: ${line}`);
+  }
+
+  const light = Number(lightText);
+  if (!Number.isSafeInteger(light)) {
+    throw new Error(`Invalid input line: ${line}`);
+  }
+  if (!connections.has(light)) {
+    connections.set(light, new Set<number>());
+  }
+  for (const neighbor of wiresText === "" ? [] : wiresText.split(",").map(Number)) {
+    if (!Number.isSafeInteger(neighbor) || light === neighbor) {
+      throw new Error(`Invalid input line: ${line}`);
+    }
+    for (const [from, to] of [[light, neighbor], [neighbor, light]] as const) {
+      let neighbors = connections.get(from);
+      if (!neighbors) {
+        neighbors = new Set<number>();
+        connections.set(from, neighbors);
+      }
+      neighbors.add(to);
+    }
+  }
+}
+// Read input: end
+
+// Remove outer layer: start
+const outerLayer = new Set(
+  [...connections]
+    .filter(([, neighbors]) => neighbors.size === 2 || neighbors.size === 3)
+    .map(([light]) => light),
+);
+
+for (const light of outerLayer) {
+  connections.delete(light);
+}
+for (const neighbors of connections.values()) {
+  for (const neighbor of neighbors) {
+    if (outerLayer.has(neighbor)) {
+      neighbors.delete(neighbor);
+    }
+  }
+}
+// Remove outer layer: end
+
+// write to output.txt for review
+writeFileSync(
+  new URL("./output.txt", import.meta.url),
+  [...connections]
+    .map(([light, neighbors]) => `${light}-${[...neighbors].join(",")}\n`)
+    .join(""),
+  "utf8",
+);
