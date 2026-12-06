@@ -1,8 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readInput, writeOutput } from "../../helpers/file-io.ts";
 
-const input = readFileSync(new URL("./input.txt", import.meta.url), "utf8");
-
-// Read input: start
+const input = readInput(import.meta.url);
 const connections = new Map<number, Set<number>>();
 
 for (const line of input.trim().split(/\r?\n/)) {
@@ -32,40 +30,37 @@ for (const line of input.trim().split(/\r?\n/)) {
     }
   }
 }
-// Read input: end
+let layer = [...connections]
+  .filter(([, neighbors]) => neighbors.size < 4)
+  .map(([light]) => light);
+const visited = new Set(layer);
+let lastLayer = layer;
 
-
-// remove the outer layer, and remove it's references.
-// every light with 2 or 3 wires is on the outer layer.
-function removeOuterLayer(): void {
-  const outerLayer = [...connections].filter(
-    ([, neighbors]) => neighbors.size === 2 || neighbors.size === 3,
-  );
-
-  if (outerLayer.length === 0) {
-    return;
-  }
-
-  for (const [light, neighbors] of outerLayer) {
-    for (const neighbor of neighbors) {
-      connections.get(neighbor)?.delete(light);
+while (layer.length > 0) {
+  lastLayer = layer;
+  const nextLayer: number[] = [];
+  for (const light of layer) {
+    const neighbors = connections.get(light);
+    if (!neighbors) {
+      throw new Error(`Missing connections for light ${light}.`);
     }
-    connections.delete(light);
+    for (const neighbor of neighbors) {
+      if (!visited.has(neighbor)) {
+        visited.add(neighbor);
+        nextLayer.push(neighbor);
+      }
+    }
   }
-
-  removeOuterLayer();
+  layer = nextLayer;
 }
 
-removeOuterLayer();
-
-const [middleLight] = connections.keys();
-if (connections.size !== 1 || middleLight === undefined) {
-  throw new Error("Expected exactly one middle light after removing the outer layers.");
+const [middleLight] = lastLayer;
+if (visited.size !== connections.size || lastLayer.length !== 1 || middleLight === undefined) {
+  throw new Error("Expected exactly one middle light in the final layer.");
 }
 
 // write results to output.json
-writeFileSync(
-  new URL("./output.json", import.meta.url),
+writeOutput(
+  import.meta.url,
   JSON.stringify({ middleLight }, null, 2) + "\n",
-  "utf8",
 );
