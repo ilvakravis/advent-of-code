@@ -11,8 +11,10 @@ npm install
 npm start
 ```
 
-Run a solution directly:
+To run a solution directly for a particular day, e.t. day06 of 2026, run:
 
 ```sh
 node src/2026/day06/solution.ts
 ```
+
+Ensure you have your input.txt in the particular directory.
