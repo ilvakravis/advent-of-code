@@ -1,4 +1,4 @@
-import { readInput } from "../../helpers/file-io.ts";
+import { readInput, writeOutput } from "../../helpers/file-io.ts";
 
 type Point = { x: number; y: number };
 type Location = { name: string } & (
@@ -78,4 +78,5 @@ function calculateLocation(name: string): Point {
   return position;
 }
 
-console.log(calculateLocation("SHOVEL"));
+const shovel = calculateLocation("SHOVEL");
+writeOutput(import.meta.url, JSON.stringify({ shovel }, null, 2) + "\n");
