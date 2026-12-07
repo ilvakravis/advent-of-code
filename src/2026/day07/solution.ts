@@ -43,51 +43,116 @@ function parseLocation(line: string): Location {
 const input = readInput(import.meta.url);
 const locations = input.trimEnd().split(/\r?\n/).map(parseLocation);
 
-const locationsByName = new Map<string, Location>();
+type Equation = Point & { terms: Map<string, number> };
+const equations: Equation[] = [];
 for (const location of locations) {
-  // Keep the first definition without changing the provided input.
-  if (!locationsByName.has(location.name)) {
-    locationsByName.set(location.name, location);
-  }
-}
-const coordinatesByName = new Map<string, Point>();
-const visiting = new Set<string>();
-
-function calculateLocation(name: string): Point {
-  const cached = coordinatesByName.get(name);
-  if (cached) return cached;
-
-  const location = locationsByName.get(name);
-  if (!location) {
-    throw new Error(`Unknown location: ${name}`);
-  }
-  if (visiting.has(name)) {
-    throw new Error(`Circular location dependency: ${name}`);
-  }
-  visiting.add(name);
-
-  let position: Point;
+  const terms = new Map([[location.name, 1]]);
+  let position: Point = { x: 0, y: 0 };
+  const references: [string, number][] = [];
   switch (location.type) {
     case "absolute":
       position = location.position;
       break;
-    case "relative": {
-      const from = calculateLocation(location.from);
-      position = { x: from.x + location.offset.x, y: from.y + location.offset.y };
+    case "relative":
+      position = location.offset;
+      references.push([location.from, -1]);
       break;
-    }
-    case "between": {
-      const first = calculateLocation(location.first);
-      const second = calculateLocation(location.second);
-      position = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+    case "between":
+      references.push([location.first, -0.5], [location.second, -0.5]);
       break;
+  }
+  for (const [name, coefficient] of references) {
+    terms.set(name, (terms.get(name) ?? 0) + coefficient);
+  }
+  for (const [name, coefficient] of terms) {
+    if (coefficient === 0) terms.delete(name);
+  }
+  equations.push({ terms, ...position });
+}
+
+const coordinatesByName = new Map<string, Point>();
+const epsilon = 1e-9;
+
+// replace known locations with their coordinates
+function substituteKnownLocations(): void {
+  for (const equation of equations) {
+    for (const [name, coefficient] of equation.terms) {
+      const position = coordinatesByName.get(name);
+      if (!position) continue;
+      equation.x -= coefficient * position.x;
+      equation.y -= coefficient * position.y;
+      equation.terms.delete(name);
     }
   }
+}
 
-  visiting.delete(name);
-  coordinatesByName.set(name, position);
+function solveSingleUnknown(): boolean {
+  let solved = false;
+  for (const equation of equations) {
+    if (equation.terms.size === 0 &&
+        (Math.abs(equation.x) > epsilon || Math.abs(equation.y) > epsilon)) {
+      throw new Error("Conflicting location instructions.");
+    }
+    const [term] = equation.terms;
+    if (equation.terms.size !== 1 || !term) continue;
+    const [name, coefficient] = term;
+    const position = { x: equation.x / coefficient, y: equation.y / coefficient };
+    const previous = coordinatesByName.get(name);
+    if (previous) {
+      if (Math.abs(previous.x - position.x) > epsilon ||
+          Math.abs(previous.y - position.y) > epsilon) {
+        throw new Error(`Conflicting coordinates for location: ${name}`);
+      }
+    } else {
+      coordinatesByName.set(name, position);
+      solved = true;
+    }
+  }
+  return solved;
+}
+
+
+function combineEquations(): void {
+  const names = new Set(equations.flatMap(equation => [...equation.terms.keys()]));
+  const used = new Set<Equation>();
+  for (const name of names) {
+    const source = equations.find(equation => !used.has(equation) && equation.terms.has(name));
+    if (!source) continue;
+    const sourceCoefficient = source.terms.get(name);
+    if (sourceCoefficient === undefined) {
+      throw new Error(`Missing coefficient for location: ${name}`);
+    }
+    used.add(source);
+    for (const equation of equations) {
+      const coefficient = equation.terms.get(name);
+      if (equation === source || coefficient === undefined) continue;
+      const factor = coefficient / sourceCoefficient;
+      for (const [other, value] of source.terms) {
+        const remaining = (equation.terms.get(other) ?? 0) - factor * value;
+        if (Math.abs(remaining) < epsilon) equation.terms.delete(other);
+        else equation.terms.set(other, remaining);
+      }
+      equation.x -= factor * source.x;
+      equation.y -= factor * source.y;
+    }
+  }
+}
+
+while (true) {
+  substituteKnownLocations();
+  if (solveSingleUnknown()) continue;
+  combineEquations();
+  if (!solveSingleUnknown()) break;
+}
+
+function calculateLocation(name: string): Point {
+  const position = coordinatesByName.get(name);
+  if (!position) {
+    throw new Error(`Cannot uniquely determine location: ${name}`);
+  }
   return position;
 }
 
 const shovel = calculateLocation("SHOVEL");
-writeOutput(import.meta.url, JSON.stringify({ shovel }, null, 2) + "\n");
+const barrel = calculateLocation("X");
+writeOutput(import.meta.url, JSON.stringify({ shovel, barrel }, null, 2) + "\n");
