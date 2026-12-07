@@ -1,9 +1,81 @@
 import { readInput } from "../../helpers/file-io.ts";
 
 type Point = { x: number; y: number };
+type Location = { name: string } & (
+  | { type: "absolute"; position: Point }
+  | { type: "relative"; offset: Point; from: string }
+  | { type: "between"; first: string; second: string }
+);
 
 const input = readInput(import.meta.url);
+function parseLocation(line: string): Location {
+  const absolute = line.match(/^([A-Z]+) is at ([+-]?\d+),([+-]?\d+)$/);
+  if (absolute) {
+    const [, name, x, y] = absolute;
+    if (name !== undefined && x !== undefined && y !== undefined) {
+      return { name, type: "absolute", position: { x: Number(x), y: Number(y) } };
+    }
+  }
 
-for (const line of input.trimEnd().split(/\r?\n/)) {
-  console.log(line);
+  const relative = line.match(/^([A-Z]+) is ([+-]?\d+),([+-]?\d+) from ([A-Z]+)$/);
+  if (relative) {
+    const [, name, x, y, from] = relative;
+    if (name !== undefined && x !== undefined && y !== undefined && from !== undefined) {
+      return { name, type: "relative", offset: { x: Number(x), y: Number(y) }, from };
+    }
+  }
+
+  const between = line.match(/^([A-Z]+) is between ([A-Z]+) and ([A-Z]+)$/);
+  if (between) {
+    const [, name, first, second] = between;
+    if (name !== undefined && first !== undefined && second !== undefined) {
+      return { name, type: "between", first, second };
+    }
+  }
+
+  throw new Error(`Invalid location instruction: ${line}`);
 }
+
+const locations = input.trimEnd().split(/\r?\n/).map(parseLocation);
+
+const locationsByName = new Map(locations.map(location => [location.name, location]));
+const calculated = new Map<string, Point>();
+const resolving = new Set<string>();
+
+function calculateLocation(name: string): Point {
+  const cached = calculated.get(name);
+  if (cached) return cached;
+
+  const location = locationsByName.get(name);
+  if (!location) {
+    throw new Error(`Unknown location: ${name}`);
+  }
+  if (resolving.has(name)) {
+    throw new Error(`Circular location dependency: ${name}`);
+  }
+  resolving.add(name);
+
+  let position: Point;
+  switch (location.type) {
+    case "absolute":
+      position = location.position;
+      break;
+    case "relative": {
+      const from = calculateLocation(location.from);
+      position = { x: from.x + location.offset.x, y: from.y + location.offset.y };
+      break;
+    }
+    case "between": {
+      const first = calculateLocation(location.first);
+      const second = calculateLocation(location.second);
+      position = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+      break;
+    }
+  }
+
+  resolving.delete(name);
+  calculated.set(name, position);
+  return position;
+}
+
+console.log(calculateLocation("SHOVEL"));
