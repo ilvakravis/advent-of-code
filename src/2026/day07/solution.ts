@@ -7,21 +7,25 @@ type Location = { name: string } & (
   | { type: "between"; first: string; second: string }
 );
 
-const input = readInput(import.meta.url);
 function parseLocation(line: string): Location {
   const absolute = line.match(/^([A-Z]+) is at ([+-]?\d+),([+-]?\d+)$/);
   if (absolute) {
-    const [, name, x, y] = absolute;
-    if (name !== undefined && x !== undefined && y !== undefined) {
-      return { name, type: "absolute", position: { x: Number(x), y: Number(y) } };
+    const [, name, xText, yText] = absolute;
+    const x = Number(xText);
+    const y = Number(yText);
+    if (name !== undefined && Number.isSafeInteger(x) && Number.isSafeInteger(y)) {
+      return { name, type: "absolute", position: { x, y } };
     }
   }
 
   const relative = line.match(/^([A-Z]+) is ([+-]?\d+),([+-]?\d+) from ([A-Z]+)$/);
   if (relative) {
-    const [, name, x, y, from] = relative;
-    if (name !== undefined && x !== undefined && y !== undefined && from !== undefined) {
-      return { name, type: "relative", offset: { x: Number(x), y: Number(y) }, from };
+    const [, name, xText, yText, from] = relative;
+    const x = Number(xText);
+    const y = Number(yText);
+    if (name !== undefined && from !== undefined &&
+        Number.isSafeInteger(x) && Number.isSafeInteger(y)) {
+      return { name, type: "relative", offset: { x, y }, from };
     }
   }
 
@@ -36,24 +40,31 @@ function parseLocation(line: string): Location {
   throw new Error(`Invalid location instruction: ${line}`);
 }
 
+const input = readInput(import.meta.url);
 const locations = input.trimEnd().split(/\r?\n/).map(parseLocation);
 
-const locationsByName = new Map(locations.map(location => [location.name, location]));
-const calculated = new Map<string, Point>();
-const resolving = new Set<string>();
+const locationsByName = new Map<string, Location>();
+for (const location of locations) {
+  // Keep the first definition without changing the provided input.
+  if (!locationsByName.has(location.name)) {
+    locationsByName.set(location.name, location);
+  }
+}
+const coordinatesByName = new Map<string, Point>();
+const visiting = new Set<string>();
 
 function calculateLocation(name: string): Point {
-  const cached = calculated.get(name);
+  const cached = coordinatesByName.get(name);
   if (cached) return cached;
 
   const location = locationsByName.get(name);
   if (!location) {
     throw new Error(`Unknown location: ${name}`);
   }
-  if (resolving.has(name)) {
+  if (visiting.has(name)) {
     throw new Error(`Circular location dependency: ${name}`);
   }
-  resolving.add(name);
+  visiting.add(name);
 
   let position: Point;
   switch (location.type) {
@@ -73,8 +84,8 @@ function calculateLocation(name: string): Point {
     }
   }
 
-  resolving.delete(name);
-  calculated.set(name, position);
+  visiting.delete(name);
+  coordinatesByName.set(name, position);
   return position;
 }
 
